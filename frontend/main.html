@@ -1,1 +1,152 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="동아리방의 실시간 센서 상태와 이용 현황을 확인하세요."
+    />
+    <title>동아리방 대시보드 | ZZANGBOARD</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+    <script src="./src/config.js" defer></script>
+    <script src="./src/data.js" defer></script>
+    <script src="./src/charts.js" defer></script>
+    <script src="./src/dashboard.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <h1 class="visually-hidden">동아리방 대시보드</h1>
+      <nav class="tabs" role="tablist" aria-label="대시보드 메뉴">
+        <button
+          type="button"
+          role="tab"
+          id="tab-analysis"
+          aria-controls="analysis"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          분석 결과
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-current"
+          aria-controls="current"
+          aria-selected="true"
+        >
+          현재 상태
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-history"
+          aria-controls="history"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          그래프
+        </button>
+      </nav>
+    </header>
 
+    <main class="shell">
+      <div class="notice" id="notice" hidden>
+        <div role="status">
+          <strong>데이터를 불러오지 못했어요.</strong>
+          <p id="error-detail"></p>
+        </div>
+        <button type="button" class="secondary" id="retry">재시도</button>
+      </div>
+
+      <section
+        class="view"
+        id="current"
+        role="tabpanel"
+        aria-labelledby="tab-current"
+        tabindex="0"
+      >
+        <div class="section-heading">
+          <h2>현재 센서 상태</h2>
+          <span class="connection" id="connection" role="status"
+            >연결 확인 중</span
+          >
+        </div>
+        <div class="metrics" id="metrics" aria-busy="true"></div>
+        <div class="sensor-meta">
+          <p class="updated">
+            <span data-icon="clock" aria-hidden="true"></span
+            ><span id="last-received">마지막 수신 —</span>
+          </p>
+          <p id="refresh-label">10초마다 자동 갱신</p>
+        </div>
+      </section>
+
+      <section
+        class="view"
+        id="history"
+        role="tabpanel"
+        aria-labelledby="tab-history"
+        tabindex="0"
+        hidden
+      >
+        <div class="section-heading">
+          <h2>센서 그래프 및 기록</h2>
+          <label class="date-label"
+            >조회 날짜 <input type="date" id="history-date"
+          /></label>
+        </div>
+        <div id="history-content"></div>
+        <div class="graph-selector" role="group" aria-label="그래프 선택">
+          <button type="button" data-graph="0" aria-pressed="true">
+            온도·습도
+          </button>
+          <button type="button" data-graph="1" aria-pressed="false">
+            조도
+          </button>
+          <button type="button" data-graph="2" aria-pressed="false">
+            소음
+          </button>
+          <button type="button" data-graph="3" aria-pressed="false">
+            사용 여부
+          </button>
+        </div>
+      </section>
+
+      <section
+        class="view"
+        id="analysis"
+        role="tabpanel"
+        aria-labelledby="tab-analysis"
+        tabindex="0"
+        hidden
+      >
+        <h2 class="visually-hidden">동아리방 분석 결과</h2>
+        <div class="analysis-grid" id="analysis-cards"></div>
+        <div class="usage panel">
+          <div class="usage-heading">
+            <h2>
+              <span
+                class="heading-icon"
+                data-icon="activity"
+                aria-hidden="true"
+              ></span
+              >주간/월간 활용도 통계
+            </h2>
+            <div class="segmented" role="group" aria-label="통계 기간">
+              <button type="button" data-period="week" aria-pressed="true">
+                주간
+              </button>
+              <button type="button" data-period="month" aria-pressed="false">
+                월간
+              </button>
+            </div>
+          </div>
+          <div id="usage-content"></div>
+        </div>
+      </section>
+    </main>
+    <div class="tooltip" id="tooltip" hidden aria-hidden="true"></div>
+    <noscript>센서 데이터를 확인하려면 JavaScript를 활성화해 주세요.</noscript>
+  </body>
+</html>
