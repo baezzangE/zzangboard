@@ -71,7 +71,6 @@
         humidity: 51 - 5 * swing,
         illuminance: active ? 295 + 33 * swing : 12 + 7 * swing,
         noise: active ? 45 + 8 * Math.sin(index * .8) : 30 + 3 * swing,
-        occupancy: active ? "occupied" : index >= 138 ? "lights_on" : "empty",
       };
     }).filter(Boolean);
     return { points };
