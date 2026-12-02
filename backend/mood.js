@@ -37,8 +37,8 @@ function classifyMood({ illuminance, noise, motion }) {
 
   // 조명·소음으로 정해지지 않으면 움직임만으로도 모드를 고릅니다.
   if (motion !== null) {
-    if (motion > mood.studyMotionMax) return '게임/노가리';
-    if (motion > 0 && motion <= mood.sleepMotionMax) return '취침/수면';
+    if (motion >= mood.gameMotionMin) return '게임/노가리';
+    if (motion <= mood.sleepMotionMax) return '취침/수면';
     return '과제/공부';
   }
   return emptyMode;

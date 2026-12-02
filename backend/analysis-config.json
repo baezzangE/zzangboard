@@ -6,8 +6,8 @@
     "windowMinutes": 10,
     "quietMax": 100,
     "loudMin": 260,
-    "studyMotionMax": 0.1,
-    "sleepMotionMax": 0.02
+    "sleepMotionMax": 0.1,
+    "gameMotionMin": 0.4
   },
   "comfort": {
     "moderateMin": 68,
