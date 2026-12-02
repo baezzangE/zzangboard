@@ -11,7 +11,6 @@
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2m0-14-2 2M7 17l-2 2"/>',
     sound: '<path d="M3 10v4h4l4 4V6l-4 4H3Zm12-1a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>',
     motion: '<circle cx="14" cy="5" r="2"/><path d="m10 22 2-6-3-3 2-5 4 4h4M5 11l3-3h3m-4 7-3 4m9-3 4 4"/>',
-    people: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-15a3 3 0 0 1 0 6m1 3a4 4 0 0 1 4 4v2"/>',
     door: '<path d="M3 20h18M7 20V4h10v16m-3-8h.01"/>',
     book: '<path d="M12 6c-3-3-6-3-9-2v14c3-1 6-1 9 2 3-3 6-3 9-2V4c-3-1-6-1-9 2Zm0 0v14"/>',
     game: '<path d="M7 7h10a4 4 0 0 1 4 3l1 5a3 3 0 0 1-5 3l-2-2H9l-2 2a3 3 0 0 1-5-3l1-5a4 4 0 0 1 4-3Zm0 5h4m-2-2v4m7-2h.01m2 2h.01"/>',
@@ -21,9 +20,9 @@
   const icon = (name) => '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
   const defaultState = { label: "확인할 수 없음", color: "gray", icon: "question" };
   const comfort = {
-    good: { label: "좋음", color: "green" },
-    moderate: { label: "보통", color: "amber" },
-    bad: { label: "나쁨", color: "red" },
+    good: { label: "좋음", color: "green", guidance: "지금 동아리방은 쾌적해요." },
+    moderate: { label: "보통", color: "amber", guidance: "지금 동아리방은 약간 눅눅해요." },
+    bad: { label: "나쁨", color: "red", guidance: "지금 동아리방은 덥고 습해요." },
   };
   const mood = {
     study: { label: "과제/공부 모드", color: "blue", icon: "book" },
@@ -36,7 +35,6 @@
     ["온도 · 습도", [["temperature", "온도", "#be4759", "°C"], ["humidity", "습도", "#2665cb", "%", [0, 100]]]],
     ["조도", [["illuminance", "조도", "#a96c1d", " lx"]]],
     ["소음", [["noise", "소음", "#744bb1", " dB"]]],
-    ["시간대별 동아리방 사용 여부", [["occupancy", "재실", "#67778f", "", [0, 2]]]],
   ];
   const entry = (map, key) => typeof key === "string" && Object.hasOwn(map, key) ? map[key] : null;
   const number = (value, digits = 1) => Number.isFinite(value) ? value.toLocaleString("ko-KR", { maximumFractionDigits: digits }) : "—";
@@ -53,11 +51,11 @@
   const lightLabel = (status) => status === true ? "조명 켜짐" : status === false ? "조명 꺼짐" : "조명 상태 확인 불가";
   const timeTag = (value) => Number.isFinite(Date.parse(value))
     ? ' datetime="' + new Date(value).toISOString() + '"' : "";
-  const dateInput = $("#history-date");
   const metrics = $("#metrics");
   const historyContent = $("#history-content");
   const usageContent = $("#usage-content");
   const tabs = [...document.querySelectorAll('[role="tab"]')];
+  const tabName = (tab) => tab.id.slice("tab-".length);
   const periodButtons = [...document.querySelectorAll("[data-period]")];
   const graphButtons = [...document.querySelectorAll("[data-graph]")];
   const errors = new Map();
@@ -119,21 +117,17 @@
       metric("최근 움직임", motion, motionTime, "motion", "green"),
     ].join("");
     metrics.setAttribute("aria-busy", "false");
-    const occupancyState = entry(charts.occupancy, analysis.occupancy) || defaultState;
-    const lightClass = sensors.lightsOn === true ? "state-light light-on" : "state-light";
-    const occupancyContent = stateBadge(occupancyState) + '<strong class="' + occupancyState.color + '">' +
-      occupancyState.label + '</strong><span class="' + lightClass + '">' + lightLabel(sensors.lightsOn) + '</span>';
     const comfortState = entry(comfort, analysis.comfort) || defaultState;
     const levels = Object.values(comfort).map((level) => '<span class="' + level.color +
       (level === comfortState ? ' active" aria-current="true"' : '"') + '>' + level.label + '</span>').join("");
-    const comfortContent = '<strong class="' + comfortState.color + '">' + comfortState.label +
+    const comfortContent = '<strong class="comfort-value ' + comfortState.color + '">' + comfortState.label +
       '</strong><div class="comfort-scale ' + comfortState.color + '" aria-label="불쾌지수 단계">' + levels +
-      '</div><div class="comfort-measurements"><span>온도 ' + quantity(sensors.temperature, "°C") +
+      '</div><p class="comfort-guidance">' + (comfortState.guidance || "불쾌지수 단계를 확인할 수 없어요.") +
+      '</p><div class="comfort-measurements"><span>온도 ' + quantity(sensors.temperature, "°C") +
       '</span><span>습도 ' + quantity(sensors.humidity, "%") + '</span></div>';
     const moodState = entry(mood, analysis.mood) || defaultState;
     const moodContent = stateBadge(moodState) + '<strong class="mood-value">' + moodState.label + '</strong>';
     const cards = [
-      stateCard("동아리방 사용 여부", "people", occupancyContent, analysis.occupancyAt || analysis.analyzedAt),
       stateCard("불쾌지수", "drop", comfortContent, analysis.comfortAt || analysis.analyzedAt),
       stateCard("동아리방 분위기", "book", moodContent, analysis.moodAt || analysis.analyzedAt),
     ].join("");
@@ -218,7 +212,7 @@
     }
   }
   function loadHistory(force) {
-    const date = dateInput.value || data.dateKey();
+    const date = data.dateKey();
     return loadView("history", date, historyContent, () => data.history(date), (result) => renderHistory(date, result), force);
   }
   function loadUsage(force) {
@@ -230,7 +224,7 @@
   function selectTab(id, updateHash) {
     activeTab = id;
     for (const tab of tabs) {
-      const selected = tab.getAttribute("aria-controls") === id;
+      const selected = tabName(tab) === id;
       tab.setAttribute("aria-selected", selected);
       tab.tabIndex = selected ? 0 : -1;
       document.getElementById(tab.getAttribute("aria-controls")).hidden = !selected;
@@ -271,18 +265,11 @@
   document.querySelectorAll("[data-icon]").forEach((element) => { element.innerHTML = icon(element.dataset.icon); });
   metrics.innerHTML = Array.from({ length: 5 }, () => '<div class="metric skeleton" aria-hidden="true"></div>').join("") +
     '<span role="status" class="loading-text">센서 데이터를 불러오는 중이에요…</span>';
-  const initialDate = data.dateKey();
-  dateInput.max = initialDate;
-  dateInput.value = initialDate;
   $("#refresh-label").textContent = config.refreshMs / 1000 + "초마다 자동 갱신";
-  dateInput.addEventListener("change", () => {
-    if (!dateInput.value || dateInput.value > data.dateKey()) dateInput.value = data.dateKey();
-    loadHistory();
-  });
   graphButtons.forEach((button) => button.addEventListener("click", () => {
     selectedGraph = Number(button.dataset.graph);
     graphButtons.forEach((item) => item.setAttribute("aria-pressed", item === button));
-    const date = dateInput.value;
+    const date = data.dateKey();
     const result = cache.history.get(date);
     if (result) {
       hideTip();
@@ -290,7 +277,7 @@
     }
   }));
   tabs.forEach((tab, index) => {
-    tab.addEventListener("click", () => selectTab(tab.getAttribute("aria-controls"), true));
+    tab.addEventListener("click", () => selectTab(tabName(tab), true));
     tab.addEventListener("keydown", (event) => {
       const keys = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 };
       if (!Object.hasOwn(keys, event.key)) return;
@@ -301,7 +288,7 @@
   });
   const tabFromHash = () => {
     const hash = location.hash.slice(1);
-    selectTab(tabs.some((tab) => tab.getAttribute("aria-controls") === hash) ? hash : "current");
+    selectTab(tabs.some((tab) => tabName(tab) === hash) ? hash : "current");
   };
   window.addEventListener("hashchange", tabFromHash);
   periodButtons.forEach((button) => button.addEventListener("click", () => {
@@ -342,10 +329,6 @@
   refreshCurrent();
   setInterval(() => {
     refreshCurrent();
-    const today = data.dateKey();
-    const wasToday = dateInput.value === dateInput.max;
-    dateInput.max = today;
-    if (wasToday) dateInput.value = today;
-    if (activeTab === "history" && dateInput.value === today) loadHistory();
+    if (activeTab === "history") loadHistory();
   }, config.refreshMs);
 })();
