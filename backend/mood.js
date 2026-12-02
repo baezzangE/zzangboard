@@ -4,6 +4,7 @@ const { getPanda, getReadingPages, hasPandaConfig, toKst } = require('./panda');
 const minuteMs = 60 * 1000;
 const minutesPerDay = 24 * 60;
 const fields = ['illuminance', 'noise', 'motion'];
+const emptyMode = '동아리방에 아무도 없음';
 
 let lastSuccess = { updated_at: null, data: null };
 
@@ -16,31 +17,35 @@ function getWindowMinutes() {
 }
 
 function classifyMood({ illuminance, noise, motion }) {
-  if (illuminance === null || motion === null) {
-    return null;
+  const lightOn = illuminance === null ? null : illuminance >= lighting.onMin;
+  if (lightOn === false && motion === 0) {
+    return emptyMode;
   }
 
-  const lightOn = illuminance >= lighting.onMin;
-  if (!lightOn && motion === 0) {
-    return '동아리방에 아무도 없음';
-  }
-  if (noise === null) {
-    return null;
-  }
-  if (lightOn && noise <= mood.quietMax && motion <= mood.studyMotionMax) {
+  // 조명과 소음이 함께 가리키는 모드를 우선합니다.
+  const quiet = noise !== null && noise <= mood.quietMax;
+  const loud = noise !== null && noise >= mood.loudMin;
+  if (lightOn === true && quiet) {
     return '과제/공부';
   }
-  if (lightOn && noise >= mood.loudMin && motion > mood.studyMotionMax) {
+  if (lightOn === true && loud) {
     return '게임/노가리';
   }
-  if (!lightOn && noise <= mood.quietMax && motion <= mood.sleepMotionMax) {
+  if (lightOn === false && quiet) {
     return '취침/수면';
   }
-  return null;
+
+  // 조명·소음으로 정해지지 않으면 움직임만으로도 모드를 고릅니다.
+  if (motion !== null) {
+    if (motion > mood.studyMotionMax) return '게임/노가리';
+    if (motion > 0 && motion <= mood.sleepMotionMax) return '취침/수면';
+    return '과제/공부';
+  }
+  return emptyMode;
 }
 
 function isInUse(mode) {
-  return mode === '과제/공부' || mode === '게임/노가리' || mode === '취침/수면';
+  return mode !== emptyMode;
 }
 
 function getNoiseLevel(noise) {
