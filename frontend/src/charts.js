@@ -1,11 +1,6 @@
 (() => {
   const data = window.ZZANGBOARD_DATA;
   const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
-  const occupancy = {
-    occupied: { label: "사용 중", color: "green", icon: "people", graph: "#1d8160" },
-    empty: { label: "비어 있음", color: "gray", icon: "door", graph: "#67778f" },
-    lights_on: { label: "불 끄고 안 감", color: "amber", icon: "sun", graph: "#a96c1d" },
-  };
   const dayLabel = (date) => Number(date.slice(5, 7)) + "월 " + Number(date.slice(-2)) + "일(" + weekdays[data.weekday(date)] + ")";
   const duration = (minutes) => {
     if (!Number.isFinite(minutes)) return "데이터 없음";
@@ -35,20 +30,17 @@
     const points = [...slots].sort(([a], [b]) => a - b);
     const series = definitions.map(([key, text, color, unit, fixed]) => ({
       key, text, color, unit, fixed,
-      values: points.map(([slot, point]) => [slot, key === "occupancy" ? Object.keys(occupancy).indexOf(point[key]) : point[key]])
-        .filter(([, value]) => Number.isFinite(value) && (key !== "occupancy" || value >= 0)),
+      values: points.map(([slot, point]) => [slot, point[key]]).filter(([, value]) => Number.isFinite(value)),
     }));
-    const legends = definitions[0][0] === "occupancy"
-      ? Object.values(occupancy).map((item) => [item.label, item.graph])
-      : series.map((item) => [item.text, item.color]);
+    const legends = series.map((item) => [item.text, item.color]);
     const heading = '<div class="panel-heading"><h3>' + name + '</h3>' + legend(legends) + '</div>';
     if (!series.some((item) => item.values.length)) {
-      return '<article class="history-graph">' + heading + empty("이 날짜에 조회할 데이터가 없어요.") + '</article>';
+      return '<article class="history-graph">' + heading + empty("오늘 수신한 센서 데이터가 없어요.") + '</article>';
     }
 
     const width = 940;
     const height = 308;
-    const left = definitions[0][0] === "occupancy" ? 95 : 50;
+    const left = 50;
     const right = width - 49;
     const top = 22;
     const bottom = 264;
@@ -66,13 +58,11 @@
       const low = item.fixed ? item.fixed[0] : values.length ? Math.floor(min / step) * step : 0;
       const high = item.fixed ? item.fixed[1] : values.length ? Math.max(low + 4 * step, Math.ceil(max / step) * step) : 4;
       const y = (value) => bottom - (bottom - top) * (value - low) / (high - low);
-      const isOccupancy = item.key === "occupancy";
-      const tickCount = isOccupancy ? 2 : 4;
-      for (let tick = 0; tick <= tickCount; tick++) {
-        const value = low + (high - low) * tick / tickCount;
+      for (let tick = 0; tick <= 4; tick++) {
+        const value = low + (high - low) * tick / 4;
         if (index === 0) parts.push(line(left, y(value), right, y(value)));
         if (values.length) {
-          const text = isOccupancy ? Object.values(occupancy)[tick].label : Number(value.toFixed(1)) + item.unit;
+          const text = Number(value.toFixed(1)) + item.unit;
           parts.push(label(index ? right + 7 : left - 7, y(value) + 4, text, index ? "start" : "end"));
         }
       }
@@ -80,19 +70,16 @@
       let last;
       for (const [slot, value] of item.values) {
         if (last && slot === last[0] + 1) {
-          const path = isOccupancy
-            ? "M" + x(last[0]) + " " + y(last[1]) + " H" + x(slot) + " V" + y(value)
-            : "M" + x(last[0]) + " " + y(last[1]) + " L" + x(slot) + " " + y(value);
+          const path = "M" + x(last[0]) + " " + y(last[1]) + " L" + x(slot) + " " + y(value);
           parts.push('<path d="' + path + '" fill="none" stroke="' + item.color + '" stroke-width="1.6"/>');
         }
         last = [slot, value];
       }
       for (const [slot, value] of item.values) {
         const time = String(Math.floor(slot / 6)).padStart(2, "0") + ":" + String(slot % 6 * 10).padStart(2, "0");
-        const status = isOccupancy ? Object.values(occupancy)[value] : null;
         const circle = (r, fill, css) => '<circle class="' + css + '" cx="' + x(slot) + '" cy="' + y(value) + '" r="' + r + '" fill="' + fill + '"/>';
-        const caption = status ? status.label : item.text + " " + Number(value.toFixed(1)) + item.unit;
-        parts.push(tip("g", circle(8, "transparent", "") + circle(2.5, status?.graph || item.color, "point"), time + " · " + caption));
+        const caption = item.text + " " + Number(value.toFixed(1)) + item.unit;
+        parts.push(tip("g", circle(8, "transparent", "") + circle(2.5, item.color, "point"), time + " · " + caption));
       }
     });
     return '<article class="history-graph">' + heading + chart(width, height, name, parts.join("")) + '</article>';
@@ -132,5 +119,5 @@
     ]);
   }
 
-  window.ZZANGBOARD_CHARTS = { occupancy, dayLabel, duration, empty, historyChart, weekly, calendar, weekdays };
+  window.ZZANGBOARD_CHARTS = { dayLabel, duration, empty, historyChart, weekly, calendar, weekdays };
 })();
