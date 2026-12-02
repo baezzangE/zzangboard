@@ -29,14 +29,14 @@ button { cursor: pointer; }
 :focus-visible { outline: 3px solid #3974dc; outline-offset: 3px; }
 h1, h2, h3, p, dl, dd { margin: 0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.site-header, .shell { width: min(1152px, 90%); margin-inline: auto; }
+.site-header, .shell { width: min(1070px, 90%); margin-inline: auto; }
 .site-header { margin-top: clamp(20px, 3.7vw, 47px); }
 .shell { display: flow-root; margin-block: 27px 64px; }
 .tabs { display: flex; justify-content: center; align-items: center; gap: clamp(15px, 2vw, 25px); min-height: 64px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
 .tabs button { position: relative; padding: 9px 0; border: 0; background: transparent; color: #354e72; font-size: .9375rem; }
 .tabs button[aria-selected="true"] { color: var(--blue); font-weight: 800; }
 .tabs button[aria-selected="true"]::after { content: ""; position: absolute; inset-inline: 0; bottom: 4px; height: 3px; border-radius: 4px; background: var(--blue); }
-.views { display: grid; grid-template-columns: minmax(0, 1fr); width: min(1070px, 100%); margin-inline: auto; }
+.views { display: grid; grid-template-columns: minmax(0, 1fr); }
 .view { grid-area: 1 / 1; min-width: 0; min-height: 47rem; padding: clamp(20px, 4vw, 47px) clamp(14px, 4vw, 46px); background: var(--surface); border: 1px solid var(--line); border-radius: 26px; }
 /* Hidden tabs still contribute to the shared grid size. */
 .view[hidden] { display: block !important; visibility: hidden; }
@@ -139,7 +139,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .graph-selector { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
 .graph-selector button { padding: 6px 11px; }
 .secondary { padding: 5px 9px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; color: var(--ink); }
-.notice { width: min(1070px, 100%); display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 auto 16px; padding: 12px 15px; border-radius: 12px; background: var(--soft-red); color: var(--red); }
+.notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 12px 15px; border-radius: 12px; background: var(--soft-red); color: var(--red); }
 .notice p { font-size: .875rem; }
 .empty, .loading-text { padding: 20px; color: var(--muted); }
 .skeleton { background: linear-gradient(105deg, var(--band) 35%, #e0e9f6 50%, var(--band) 65%); background-size: 260% 100%; animation: loading 1.4s ease infinite; }
