@@ -1,0 +1,16 @@
+{
+  "lighting": {
+    "onMin": 70
+  },
+  "mood": {
+    "windowMinutes": 10,
+    "quietMax": 100,
+    "loudMin": 260,
+    "studyMotionMax": 0.1,
+    "sleepMotionMax": 0.02
+  },
+  "comfort": {
+    "moderateMin": 68,
+    "badMin": 75
+  }
+}
