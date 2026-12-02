@@ -1,5 +1,5 @@
 const { lighting, mood } = require('./analysis-config.json');
-const { getPanda, getReadingPages, hasPandaConfig, toKst } = require('./panda');
+const { getCompletedDay, getPanda, getReadingPages, hasPandaConfig, toKst } = require('./panda');
 
 const minuteMs = 60 * 1000;
 const minutesPerDay = 24 * 60;
@@ -106,35 +106,18 @@ function averageWindow(minutes, start, size) {
   }));
 }
 
-async function calculateUsageMinutes(summaryDate) {
-  const dayStart = new Date(`${summaryDate}T00:00:00.000+09:00`);
-  const dayStartMs = dayStart.getTime();
-  if (!Number.isFinite(dayStartMs) || toKst(dayStart).slice(0, 10) !== summaryDate) {
-    throw new Error('요약 날짜를 YYYY-MM-DD로 입력하세요.');
-  }
-  const dayEndMs = dayStartMs + minutesPerDay * minuteMs;
-  if (dayEndMs > Date.now()) {
-    throw new Error('한국 시간으로 종료된 날짜만 하루 사용 시간을 계산할 수 있어요.');
-  }
+async function calculateUsageMinutes(summaryDate, { hasTemperatureRows } = {}) {
+  const { start, end } = getCompletedDay(summaryDate);
   if (!hasPandaConfig()) {
     throw new Error('판다 API 주소와 읽기용 키를 설정하세요.');
   }
 
   const windowMinutes = getWindowMinutes();
   // 자정의 판단에도 직전 구간이 필요하므로 전날 마지막 10분부터 읽습니다.
-  const minutes = await loadMinutes(dayStartMs - windowMinutes * minuteMs, dayEndMs);
+  const minutes = await loadMinutes(start.getTime() - windowMinutes * minuteMs, end.getTime());
   if (!minutes.slice(windowMinutes).some((minute) => minute.hasRows)) {
-    // 분위기 장치 세 대가 비어 있어도 온습도 행이 있는 날은 데이터가 있는 날입니다.
-    const response = await getPanda('/api/v1/readings', {
-      device_id: 'pi-node-04',
-      from: toKst(dayStart),
-      to: toKst(new Date(dayEndMs - 1)),
-      limit: '1',
-    });
-    if (!Array.isArray(response?.readings)) {
-      throw new Error('판다의 온습도 원본 응답 형식을 확인하세요.');
-    }
-    if (response.readings.length === 0) {
+    // 하루 요약에서 온습도를 이미 조회했다면 그 결과를 재사용합니다.
+    if (!(hasTemperatureRows ?? await hasTemperatureData(start, end))) {
       return null;
     }
   }
@@ -147,6 +130,19 @@ async function calculateUsageMinutes(summaryDate) {
     }
   }
   return used;
+}
+
+async function hasTemperatureData(start, end) {
+  const response = await getPanda('/api/v1/readings', {
+    device_id: 'pi-node-04',
+    from: toKst(start),
+    to: toKst(new Date(end.getTime() - 1)),
+    limit: '1',
+  });
+  if (!Array.isArray(response?.readings)) {
+    throw new Error('판다의 온습도 원본 응답 형식을 확인하세요.');
+  }
+  return response.readings.length > 0;
 }
 
 async function getMood(req, res) {

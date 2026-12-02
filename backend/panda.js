@@ -4,6 +4,19 @@ function toKst(date) {
   return shifted.toISOString().replace('Z', '+09:00');
 }
 
+// 하루 요약은 한국 시간 자정부터 다음 자정까지의 종료된 날짜를 처리합니다.
+function getCompletedDay(summaryDate) {
+  const start = new Date(`${summaryDate}T00:00:00.000+09:00`);
+  if (!Number.isFinite(start.getTime()) || toKst(start).slice(0, 10) !== summaryDate) {
+    throw new Error('요약 날짜를 YYYY-MM-DD로 입력하세요.');
+  }
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  if (end.getTime() > Date.now()) {
+    throw new Error('한국 시간으로 종료된 날짜만 하루 사용 시간을 계산할 수 있어요.');
+  }
+  return { start, end };
+}
+
 function hasPandaConfig() {
   return Boolean(process.env.PANDA_API_BASE_URL && process.env.API_READ_KEY?.trim());
 }
@@ -62,4 +75,4 @@ async function* getReadingPages(deviceId, from, to) {
   }
 }
 
-module.exports = { getPanda, getReadingPages, hasPandaConfig, toKst };
+module.exports = { getCompletedDay, getPanda, getReadingPages, hasPandaConfig, toKst };
