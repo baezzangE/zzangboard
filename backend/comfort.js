@@ -62,4 +62,4 @@ async function getComfort(req, res) {
   }
 }
 
-module.exports = { getComfort };
+module.exports = { getComfort, getComfortLevel };

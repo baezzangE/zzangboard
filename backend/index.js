@@ -1,12 +1,26 @@
 const express = require('express');
-const { getComfort } = require('./comfort');
-const { getTodayGraph } = require('./graphs');
-const { getMood } = require('./mood');
-const { getCurrentSensors } = require('./sensors');
+const { readFile } = require('node:fs/promises');
+const path = require('node:path');
+const { getComfort, getComfortLevel } = require('./comfort');
+const { getHistory, getTodayGraph } = require('./graphs');
+const { getMood, getNoiseLevel, loadMood } = require('./mood');
+const { hasPandaConfig, toKst } = require('./panda');
+const { getCurrentSensors, loadCurrentSensors } = require('./sensors');
 
 const app = express();
 const host = '127.0.0.1';
 const port = Number(process.env.PORT ?? '3001');
+const frontendDir = path.resolve(__dirname, '..', 'frontend');
+const comfortCodes = { 좋음: 'good', 보통: 'moderate', 나쁨: 'bad' };
+const moodCodes = {
+  '과제/공부': 'study',
+  '게임/노가리': 'social',
+  '취침/수면': 'sleep',
+  '동아리방에 아무도 없음': 'empty',
+  '조명 켜진 채 퇴실': 'left_on',
+};
+const noiseCodes = { 조용함: 'low', 소곤소곤: 'medium', 시끄러움: 'high' };
+let lastCurrent;
 
 // 우리 백엔드가 켜져 있는지 확인합니다.
 app.get('/api/health', (req, res) => {
@@ -24,6 +38,63 @@ app.get('/api/analysis/comfort', getComfort);
 
 // 직전 센서 기록으로 동아리방 분위기와 사용 여부를 판단합니다.
 app.get('/api/analysis/mood', getMood);
+
+app.get('/api/current', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!hasPandaConfig()) return res.status(503).json({ error: 'PANDA_CONFIG_MISSING' });
+
+  try {
+    const now = new Date();
+    const [current, mood] = await Promise.all([loadCurrentSensors(now), loadMood(now)]);
+    const { temperature, humidity, illuminance, noise } = current;
+    const { level, message } = getComfortLevel(
+      Number.isFinite(temperature) ? temperature : null,
+      Number.isFinite(humidity) ? humidity : null,
+    );
+    lastCurrent = {
+      receivedAt: current.measured_at,
+      sensors: {
+        temperature,
+        humidity,
+        illuminance,
+        noise,
+        lightsOn: current.light_on,
+        motionRecent: current.recent_motion,
+        lastMotionAt: current.lastMotionAt,
+        noiseLevel: noiseCodes[getNoiseLevel(noise)] ?? null,
+      },
+      analysis: {
+        comfort: comfortCodes[level] ?? null,
+        message,
+        mood: moodCodes[mood.mode],
+        analyzedAt: toKst(now),
+      },
+    };
+    return res.json(lastCurrent);
+  } catch (error) {
+    return res.status(lastCurrent ? 200 : 503).json({
+      ...lastCurrent,
+      stale: Boolean(lastCurrent),
+      error: 'PANDA_UNAVAILABLE',
+      upstream_status: Number.isInteger(error.cause) ? error.cause : null,
+    });
+  }
+});
+
+app.get('/api/history', getHistory);
+app.get('/api/usage', (req, res) => res.json({ days: [] }));
+
+// 저장소의 프론트 설정 파일은 그대로 두고, Express로 열면 같은 주소의 API를 사용합니다.
+app.get('/src/config.js', async (req, res, next) => {
+  try {
+    const config = await readFile(path.join(frontendDir, 'src', 'config.js'), 'utf8');
+    res.type('js').send(config + '\nwindow.ZZANGBOARD_CONFIG.apiBase = "/api";\n');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    next();
+  }
+});
+app.use(express.static(frontendDir, { index: 'main.html' }));
 
 app.listen(port, host, (error) => {
   if (error) {

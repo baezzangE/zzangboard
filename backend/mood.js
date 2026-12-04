@@ -5,6 +5,7 @@ const minuteMs = 60 * 1000;
 const minutesPerDay = 24 * 60;
 const fields = ['illuminance', 'noise', 'motion'];
 const emptyMode = '동아리방에 아무도 없음';
+const leftOnMode = '조명 켜진 채 퇴실';
 
 let lastSuccess = { updated_at: null, data: null };
 
@@ -18,12 +19,15 @@ function getWindowMinutes() {
 
 function classifyMood({ illuminance, noise, motion }) {
   const lightOn = illuminance === null ? null : illuminance >= lighting.onMin;
+  const quiet = noise !== null && noise <= mood.quietMax;
+  if (lightOn === true && quiet && motion === 0) {
+    return leftOnMode;
+  }
   if (lightOn === false && motion === 0) {
     return emptyMode;
   }
 
   // 조명과 소음이 함께 가리키는 모드를 우선합니다.
-  const quiet = noise !== null && noise <= mood.quietMax;
   const loud = noise !== null && noise >= mood.loudMin;
   if (lightOn === true && quiet) {
     return '과제/공부';
@@ -45,7 +49,7 @@ function classifyMood({ illuminance, noise, motion }) {
 }
 
 function isInUse(mode) {
-  return mode !== emptyMode;
+  return mode !== emptyMode && mode !== leftOnMode;
 }
 
 function getNoiseLevel(noise) {
@@ -145,6 +149,25 @@ async function hasTemperatureData(start, end) {
   return response.readings.length > 0;
 }
 
+async function loadMood(now = new Date()) {
+  const windowMinutes = getWindowMinutes();
+  const start = new Date(now.getTime() - windowMinutes * minuteMs);
+  const minutes = await loadMinutes(start.getTime(), now.getTime());
+  const average = averageWindow(minutes, 0, windowMinutes);
+  const mode = classifyMood(average);
+
+  return {
+    from: toKst(start),
+    to: toKst(now),
+    mode,
+    in_use: isInUse(mode),
+    illuminance: average.illuminance,
+    noise: average.noise,
+    noise_level: getNoiseLevel(average.noise),
+    motion_percent: average.motion === null ? null : Number((average.motion * 100).toFixed(2)),
+  };
+}
+
 async function getMood(req, res) {
   res.set('Cache-Control', 'no-store');
   if (!hasPandaConfig()) {
@@ -152,24 +175,10 @@ async function getMood(req, res) {
   }
 
   try {
-    const now = new Date();
-    const windowMinutes = getWindowMinutes();
-    const minutes = await loadMinutes(now.getTime() - windowMinutes * minuteMs, now.getTime());
-    const average = averageWindow(minutes, 0, windowMinutes);
-    const mode = classifyMood(average);
-
+    const data = await loadMood();
     lastSuccess = {
       updated_at: toKst(new Date()),
-      data: {
-        from: toKst(new Date(now.getTime() - windowMinutes * minuteMs)),
-        to: toKst(now),
-        mode,
-        in_use: isInUse(mode),
-        illuminance: average.illuminance,
-        noise: average.noise,
-        noise_level: getNoiseLevel(average.noise),
-        motion_percent: average.motion === null ? null : Number((average.motion * 100).toFixed(2)),
-      },
+      data,
     };
 
     return res.json({ ...lastSuccess, stale: false, error: null });
@@ -184,4 +193,4 @@ async function getMood(req, res) {
   }
 }
 
-module.exports = { calculateUsageMinutes, getMood };
+module.exports = { calculateUsageMinutes, getMood, getNoiseLevel, loadMood };

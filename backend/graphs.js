@@ -10,12 +10,12 @@ const devices = [
 const fields = devices.flatMap((device) => device.fields);
 
 let lastSuccess = { updated_at: null, data: null };
+let cacheDay;
+const graphCache = new Map();
 
-async function calculateTodayGraph(now) {
-  const to = toKst(now);
-  const from = `${to.slice(0, 10)}T00:00:00.000+09:00`;
-  const startMs = Date.parse(from);
-  const endMs = now.getTime();
+async function readBuckets(startMs, endMs) {
+  const to = toKst(new Date(endMs));
+  const from = toKst(new Date(startMs));
   const bucketCount = Math.floor((endMs - startMs) / intervalMs) + 1;
 
   // 센서별로 합계와 유효한 값의 개수를 따로 보관합니다.
@@ -44,18 +44,82 @@ async function calculateTodayGraph(now) {
     }
   }));
 
-  const points = buckets.map((bucket, index) => {
-    const point = { start_at: toKst(new Date(startMs + index * intervalMs)) };
-    for (const field of fields) {
+  return buckets.map((bucket, index) => ({
+    at: toKst(new Date(startMs + index * intervalMs)),
+    ...Object.fromEntries(fields.map((field) => {
       const { sum, count } = bucket[field];
-      const average = count === 0 ? 0 : sum / count;
-      // JSON 숫자로 보내면서도 20.0과 같이 소수 첫째 자리를 표시합니다.
-      point[field] = JSON.rawJSON(average.toFixed(1));
-    }
-    return point;
-  });
+      return [field, count === 0 ? null : sum / count];
+    })),
+  }));
+}
 
+function readDay(date, startMs, now) {
+  const today = toKst(now).slice(0, 10);
+  if (cacheDay !== today) {
+    graphCache.clear();
+    cacheDay = today;
+  }
+
+  const dayEndMs = startMs + 24 * 60 * 60 * 1000;
+  const endMs = Math.min(now.getTime(), dayEndMs - 1);
+  if (startMs > endMs) return Promise.resolve([]);
+
+  if (!graphCache.has(date)) {
+    graphCache.set(date, { completed: [], pending: Promise.resolve() });
+  }
+  const entry = graphCache.get(date);
+  const request = entry.pending.then(async () => {
+    const completedCount = Math.floor((Math.min(now.getTime(), dayEndMs) - startMs) / intervalMs);
+    const totalCount = Math.floor((endMs - startMs) / intervalMs) + 1;
+    const knownCount = entry.completed.length;
+    if (knownCount >= totalCount) return entry.completed.slice(0, totalCount);
+
+    // 끝난 구간만 저장하고, 진행 중인 구간은 다음 요청에서 다시 읽습니다.
+    const tail = await readBuckets(startMs + knownCount * intervalMs, endMs);
+    const points = entry.completed.concat(tail);
+    entry.completed = points.slice(0, completedCount);
+    return points;
+  });
+  // 같은 날짜를 동시에 조회해도 완료 구간의 결과를 한 번만 저장합니다.
+  entry.pending = request.catch(() => {});
+  return request;
+}
+
+async function calculateTodayGraph(now) {
+  const to = toKst(now);
+  const date = to.slice(0, 10);
+  const from = `${date}T00:00:00.000+09:00`;
+  const buckets = await readDay(date, Date.parse(from), now);
+  const points = buckets.map(({ at, ...bucket }) => ({
+    start_at: at,
+    ...Object.fromEntries(fields.map((field) => [
+      field, JSON.rawJSON((bucket[field] ?? 0).toFixed(1)),
+    ])),
+  }));
   return { from, to, interval_minutes: intervalMinutes, points };
+}
+
+async function getHistory(req, res) {
+  res.set('Cache-Control', 'no-store');
+  const date = req.query.date;
+  const start = new Date(`${date}T00:00:00.000+09:00`);
+  if (typeof date !== 'string' || !Number.isFinite(start.getTime()) || toKst(start).slice(0, 10) !== date) {
+    return res.status(400).json({ error: 'INVALID_DATE' });
+  }
+  if (!hasPandaConfig()) {
+    return res.status(503).json({ error: 'PANDA_CONFIG_MISSING' });
+  }
+
+  try {
+    const buckets = await readDay(date, start.getTime(), new Date());
+    const points = buckets.filter((bucket) => fields.some((field) => bucket[field] !== null));
+    return res.json({ points });
+  } catch (error) {
+    return res.status(503).json({
+      error: 'PANDA_UNAVAILABLE',
+      upstream_status: Number.isInteger(error.cause) ? error.cause : null,
+    });
+  }
 }
 
 async function getTodayGraph(req, res) {
@@ -80,4 +144,4 @@ async function getTodayGraph(req, res) {
   }
 }
 
-module.exports = { getTodayGraph };
+module.exports = { getHistory, getTodayGraph };
