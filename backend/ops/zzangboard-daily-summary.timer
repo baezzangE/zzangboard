@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the Zzangboard daily summary at 00:10 KST
+
+[Timer]
+OnCalendar=*-*-* 00:10:00 Asia/Seoul
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

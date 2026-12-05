@@ -1,0 +1,7 @@
+[Unit]
+Description=Save yesterday's Zzangboard daily summary
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/zzangboard-main/backend
+ExecStart=/bin/bash %h/zzangboard-main/backend/ops/run-daily-summary.sh
