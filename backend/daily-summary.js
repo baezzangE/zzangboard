@@ -1,6 +1,7 @@
 const mysql = require('mysql2/promise');
 const { calculateUsageMinutes } = require('./mood');
 const { getCompletedDay, getPanda, getReadingPages, hasPandaConfig, toKst } = require('./panda');
+const { getSummaryDatabase } = require('./summary-db');
 
 const tenMinutesMs = 10 * 60 * 1000;
 const dayMs = 24 * 60 * 60 * 1000;
@@ -114,24 +115,10 @@ async function main(args) {
     getCompletedDay(option ?? yesterday);
   }
 
-  const { DB_HOST, DB_USER, DB_PASSWORD, DB_NAME, DB_SUMMARY_TABLE } = process.env;
-  const port = Number(process.env.DB_PORT ?? 3306);
-  if (!DB_USER?.trim() || !DB_NAME?.trim() || !DB_SUMMARY_TABLE?.trim()
-      || !Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error('.env의 DB_USER, DB_NAME, DB_SUMMARY_TABLE, DB_PORT 설정을 확인하세요.');
-  }
-  const connection = await mysql.createConnection({
-    host: DB_HOST || '127.0.0.1',
-    port,
-    user: DB_USER,
-    password: DB_PASSWORD,
-    database: DB_NAME,
-  });
-
-  // 테이블 이름은 식별자로 이스케이프하고, 센서값은 SQL의 ? 자리에 전달합니다.
-  const table = mysql.escapeId(DB_SUMMARY_TABLE, true);
+  const { options, tableName, table } = getSummaryDatabase();
+  const connection = await mysql.createConnection(options);
   try {
-    await checkTable(connection, DB_SUMMARY_TABLE, table);
+    await checkTable(connection, tableName, table);
     let dates = [option ?? yesterday];
     if (backfillAll) {
       dates = await getSourceDates(yesterday);

@@ -6,6 +6,7 @@ const { getHistory, getTodayGraph } = require('./graphs');
 const { getMood, getNoiseLevel, loadMood } = require('./mood');
 const { hasPandaConfig, toKst } = require('./panda');
 const { getCurrentSensors, loadCurrentSensors } = require('./sensors');
+const { getUsage } = require('./usage');
 
 const app = express();
 const host = '127.0.0.1';
@@ -82,7 +83,7 @@ app.get('/api/current', async (req, res) => {
 });
 
 app.get('/api/history', getHistory);
-app.get('/api/usage', (req, res) => res.json({ days: [] }));
+app.get('/api/usage', getUsage);
 
 // 저장소의 프론트 설정 파일은 그대로 두고, Express로 열면 같은 주소의 API를 사용합니다.
 app.get('/src/config.js', async (req, res, next) => {
