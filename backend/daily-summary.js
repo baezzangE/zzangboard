@@ -32,7 +32,7 @@ async function calculateDailySummary(summaryDate) {
   const averages = buckets.filter(({ count }) => count > 0).map(({ sum, count }) => sum / count);
   const temperature = averages.length === 0
     ? null
-    : averages.reduce((sum, value) => sum + value, 0) / averages.length;
+    : Number((averages.reduce((sum, value) => sum + value, 0) / averages.length).toFixed(1));
 
   const usageMinutes = await calculateUsageMinutes(summaryDate, { hasTemperatureRows });
   return { summary_date: summaryDate, temperature, usage_minutes: usageMinutes };
