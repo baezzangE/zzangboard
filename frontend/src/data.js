@@ -52,7 +52,6 @@
         noiseLevel: noise < noiseLow ? "low" : noise < noiseHigh ? "medium" : "high",
       },
       analysis: {
-        occupancy: "occupied",
         comfort: discomfortIndex < comfortGood ? "good" : discomfortIndex < comfortBad ? "moderate" : "bad",
         analyzedAt: time.toISOString(), mood: "study",
       },

@@ -15,20 +15,22 @@
     book: '<path d="M12 6c-3-3-6-3-9-2v14c3-1 6-1 9 2 3-3 6-3 9-2V4c-3-1-6-1-9 2Zm0 0v14"/>',
     game: '<path d="M7 7h10a4 4 0 0 1 4 3l1 5a3 3 0 0 1-5 3l-2-2H9l-2 2a3 3 0 0 1-5-3l1-5a4 4 0 0 1 4-3Zm0 5h4m-2-2v4m7-2h.01m2 2h.01"/>',
     moon: '<path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/>',
+    bulb: '<path d="M9 18h6m-5 3h4m-5-6c0-1.1-.5-1.8-1.3-2.5A5 5 0 1 1 16.3 12.5c-.8.7-1.3 1.4-1.3 2.5v1H9z"/>',
     question: '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .6-1 1.4-1 2m0 3h.01"/>',
   };
   const icon = (name) => '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
   const defaultState = { label: "확인할 수 없음", color: "gray", icon: "question" };
   const comfort = {
-    good: { label: "좋음", color: "green", guidance: "지금 동아리방은 쾌적해요." },
-    moderate: { label: "보통", color: "amber", guidance: "지금 동아리방은 약간 눅눅해요." },
-    bad: { label: "나쁨", color: "red", guidance: "지금 동아리방은 덥고 습해요." },
+    good: { label: "좋음", color: "green" },
+    moderate: { label: "보통", color: "amber" },
+    bad: { label: "나쁨", color: "red" },
   };
   const mood = {
     study: { label: "과제/공부 모드", color: "blue", icon: "book" },
     social: { label: "게임/노가리 모드", color: "amber", icon: "game" },
     sleep: { label: "취침/수면 모드", color: "purple", icon: "moon" },
     empty: { label: "동아리방에 아무도 없음", color: "gray", icon: "door" },
+    left_on: { label: "조명 켜진 채 퇴실", color: "teal", icon: "bulb" },
   };
   const noiseLabels = { low: "낮음", medium: "보통", high: "높음" };
   const historyGraphs = [
@@ -52,6 +54,7 @@
   const timeTag = (value) => Number.isFinite(Date.parse(value))
     ? ' datetime="' + new Date(value).toISOString() + '"' : "";
   const metrics = $("#metrics");
+  const analysisCards = $("#analysis-cards");
   const historyContent = $("#history-content");
   const usageContent = $("#usage-content");
   const tabs = [...document.querySelectorAll('[role="tab"]')];
@@ -67,12 +70,15 @@
   let selectedGraph = 0;
   let pendingCurrent = false;
 
+  function isMeasurementOffline() {
+    return current && Date.now() - Date.parse(current.receivedAt) >= config.offlineAfterMs;
+  }
+
   function renderConnection() {
     const failed = errors.has("current");
-    const stale = current && Date.now() - Date.parse(current.receivedAt) >= config.offlineAfterMs;
     const status = $("#connection");
     status.className = "connection";
-    if (failed || stale) {
+    if (failed || isMeasurementOffline()) {
       status.classList.add("offline");
       status.textContent = "센서 오프라인";
     } else if (data.demo) {
@@ -122,8 +128,7 @@
       (level === comfortState ? ' active" aria-current="true"' : '"') + '>' + level.label + '</span>').join("");
     const comfortContent = '<strong class="comfort-value ' + comfortState.color + '">' + comfortState.label +
       '</strong><div class="comfort-scale ' + comfortState.color + '" aria-label="불쾌지수 단계">' + levels +
-      '</div><p class="comfort-guidance">' + (comfortState.guidance || "불쾌지수 단계를 확인할 수 없어요.") +
-      '</p><div class="comfort-measurements"><span>온도 ' + quantity(sensors.temperature, "°C") +
+      '</div><p class="comfort-guidance" hidden></p><div class="comfort-measurements"><span>온도 ' + quantity(sensors.temperature, "°C") +
       '</span><span>습도 ' + quantity(sensors.humidity, "%") + '</span></div>';
     const moodState = entry(mood, analysis.mood) || defaultState;
     const moodContent = stateBadge(moodState) + '<strong class="mood-value">' + moodState.label + '</strong>';
@@ -131,14 +136,19 @@
       stateCard("불쾌지수", "drop", comfortContent, analysis.comfortAt || analysis.analyzedAt),
       stateCard("동아리방 분위기", "book", moodContent, analysis.moodAt || analysis.analyzedAt),
     ].join("");
-    $("#analysis-cards").innerHTML = cards;
+    analysisCards.innerHTML = cards;
+    if (typeof analysis.message === "string" && analysis.message) {
+      const guidance = analysisCards.querySelector(".comfort-guidance");
+      guidance.textContent = analysis.message;
+      guidance.hidden = false;
+    }
   }
   async function refreshCurrent() {
     if (pendingCurrent) return;
     pendingCurrent = true;
     try {
       current = await data.current();
-      if (Date.now() - Date.parse(current.receivedAt) >= config.offlineAfterMs) errors.set("current", "새 센서 데이터가 수신되지 않았어요.");
+      if (isMeasurementOffline()) errors.set("current", "새 센서 데이터가 수신되지 않았어요.");
       else errors.delete("current");
     } catch {
       errors.set("current", "현재 센서 데이터를 가져오지 못했어요.");

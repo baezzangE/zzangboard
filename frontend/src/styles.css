@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   color-scheme: light;
   scrollbar-gutter: stable;
   --bg: #f1f7fc;
@@ -17,6 +17,8 @@
   --soft-red: #f8e0e4;
   --purple: #65469b;
   --soft-purple: #eee8fa;
+  --teal: #087783;
+  --soft-teal: #dbf2f1;
   --shadow: 0 5px 14px #23396118;
   font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
   line-height: 1.5;
@@ -67,6 +69,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .amber { color: var(--amber); --tint: var(--soft-amber); }
 .red { color: var(--red); --tint: var(--soft-red); }
 .purple { color: var(--purple); --tint: var(--soft-purple); }
+.teal { color: var(--teal); --tint: var(--soft-teal); }
 .gray { color: var(--muted); --tint: var(--band); }
 .analysis-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 2.4vw, 28px); }
 .state, .usage { overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
@@ -85,7 +88,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .comfort-value.green { color: #286747; }
 .comfort-value.amber { color: #865313; }
 .comfort-value.red { color: #963b4f; }
-.comfort-guidance { color: var(--ink); font-size: 1rem; }
+.comfort-guidance { color: var(--ink); font-size: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .comfort-scale { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; width: min(126px, 100%); }
 .comfort-scale span { color: var(--muted); font-size: .8125rem; }
 .comfort-scale span::before { content: ""; display: block; height: 6px; border-radius: 999px; background: var(--tint); }
