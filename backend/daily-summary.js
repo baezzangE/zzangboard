@@ -1,6 +1,6 @@
 const mysql = require('mysql2/promise');
 const { calculateUsageMinutes } = require('./mood');
-const { getCompletedDay, getReadingPages, hasPandaConfig, toKst } = require('./panda');
+const { getCompletedDay, getPanda, getReadingPages, hasPandaConfig, toKst } = require('./panda');
 
 const tenMinutesMs = 10 * 60 * 1000;
 const dayMs = 24 * 60 * 60 * 1000;
@@ -60,14 +60,49 @@ async function checkTable(connection, tableName, table) {
   }
 }
 
+async function getSourceDates(yesterday) {
+  if (!hasPandaConfig()) {
+    throw new Error('판다 API 주소와 읽기용 키를 설정하세요.');
+  }
+  const devices = ['pi-node-01', 'pi-node-02', process.env.MOTION_DEVICE_ID ?? 'pi-node-03', 'pi-node-04'];
+  const { end } = getCompletedDay(yesterday);
+  const to = toKst(new Date(end.getTime() - 1));
+
+  // 판다 원본 API는 오래된 순으로 응답하므로 장치별로 첫 행만 조회합니다.
+  const firstTimes = await Promise.all(devices.map(async (deviceId) => {
+    const response = await getPanda('/api/v1/readings', { device_id: deviceId, to, limit: '1' });
+    if (!Array.isArray(response?.readings)) {
+      throw new Error('판다의 원본 센서 응답 형식을 확인하세요.');
+    }
+    if (response.readings.length === 0) return Infinity;
+
+    const measuredAt = Date.parse(response.readings[0]?.measured_at);
+    if (!Number.isFinite(measuredAt)) {
+      throw new Error('판다의 첫 측정 시각을 확인할 수 없습니다.');
+    }
+    return measuredAt;
+  }));
+  const oldest = Math.min(...firstTimes);
+  if (!Number.isFinite(oldest)) return [];
+
+  const firstDate = toKst(new Date(oldest)).slice(0, 10);
+  const firstMidnight = Date.parse(`${firstDate}T00:00:00+09:00`);
+  const dates = [];
+  for (let time = firstMidnight; time < end.getTime(); time += dayMs) {
+    dates.push(toKst(new Date(time)).slice(0, 10));
+  }
+  return dates;
+}
+
 async function main(args) {
   const [option, date] = args;
   const preview = option === '--preview';
   const backfill = option === '--backfill';
+  const backfillAll = option === '--backfill-all';
   if ((preview && args.length !== 2)
       || (!preview && args.length > 1)
-      || (option?.startsWith('--') && !preview && !backfill)) {
-    throw new Error('사용법: node --env-file=.env daily-summary.js [YYYY-MM-DD | --preview YYYY-MM-DD | --backfill]');
+      || (option?.startsWith('--') && !preview && !backfill && !backfillAll)) {
+    throw new Error('사용법: node --env-file=.env daily-summary.js [YYYY-MM-DD | --preview YYYY-MM-DD | --backfill | --backfill-all]');
   }
 
   const yesterday = toKst(new Date(Date.now() - dayMs)).slice(0, 10);
@@ -75,7 +110,7 @@ async function main(args) {
     console.log(JSON.stringify(await calculateDailySummary(date)));
     return;
   }
-  if (!backfill) {
+  if (!backfill && !backfillAll) {
     getCompletedDay(option ?? yesterday);
   }
 
@@ -98,7 +133,9 @@ async function main(args) {
   try {
     await checkTable(connection, DB_SUMMARY_TABLE, table);
     let dates = [option ?? yesterday];
-    if (backfill) {
+    if (backfillAll) {
+      dates = await getSourceDates(yesterday);
+    } else if (backfill) {
       const [rows] = await connection.execute(
         `SELECT CAST(summary_date AS CHAR) AS summary_date FROM ${table}
          WHERE usage_minutes IS NULL AND summary_date <= ? ORDER BY summary_date`,
