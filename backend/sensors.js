@@ -1,4 +1,5 @@
 const { lighting, mood } = require('./analysis-config.json');
+const { toDecibel } = require('./noise');
 const { getPanda, getReadingPages, hasPandaConfig, toKst } = require('./panda');
 
 // 현재값과 움직임 이력을 모두 받은 마지막 응답을 메모리에 보관합니다.
@@ -100,7 +101,7 @@ async function loadCurrentSensors(now = new Date()) {
     temperature: latest.temperature ?? null,
     humidity: latest.humidity ?? null,
     illuminance: latest.illuminance ?? null,
-    noise: latest.noise ?? null,
+    noise: toDecibel(latest.noise, latest.noise_unit),
     motion: latest.motion === true,
     missing: latest.missing,
     light_on: latest.illuminance == null ? null : latest.illuminance >= lighting.onMin,

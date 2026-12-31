@@ -2,10 +2,16 @@
   "lighting": {
     "onMin": 70
   },
+  "noise": {
+    "dbfsOffset": 80,
+    "dbfsMin": -60
+  },
   "mood": {
     "windowMinutes": 10,
-    "quietMax": 100,
-    "loudMin": 260,
+    "quietMax": 45,
+    "loudMin": 55,
+    "adcQuietMax": 100,
+    "adcLoudMin": 260,
     "sleepMotionMax": 0.1,
     "gameMotionMin": 0.4
   },

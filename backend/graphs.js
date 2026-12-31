@@ -1,3 +1,4 @@
+const { toDecibel } = require('./noise');
 const { getReadingPages, hasPandaConfig, toKst } = require('./panda');
 
 const intervalMinutes = 10;
@@ -34,7 +35,7 @@ async function readBuckets(startMs, endMs) {
         // 예를 들어 00:09:59는 첫 칸, 00:10:00은 다음 칸에 넣습니다.
         const bucket = buckets[Math.floor((measuredMs - startMs) / intervalMs)];
         for (const field of device.fields) {
-          const value = row[field];
+          const value = field === 'noise' ? toDecibel(row.noise, row.noise_unit) : row[field];
           if (Number.isFinite(value)) {
             bucket[field].sum += value;
             bucket[field].count += 1;
