@@ -1,9 +1,10 @@
 const { lighting, mood } = require('./analysis-config.json');
+const { getNoiseLevel, toAdc, toDecibel } = require('./noise');
 const { getCompletedDay, getPanda, getReadingPages, hasPandaConfig, toKst } = require('./panda');
 
 const minuteMs = 60 * 1000;
 const minutesPerDay = 24 * 60;
-const fields = ['illuminance', 'noise', 'motion'];
+const fields = ['illuminance', 'noise', 'noiseAdc', 'motion'];
 const emptyMode = '동아리방에 아무도 없음';
 const leftOnMode = '조명 켜진 채 퇴실';
 
@@ -17,9 +18,10 @@ function getWindowMinutes() {
   return minutes;
 }
 
-function classifyMood({ illuminance, noise, motion }) {
+function classifyMood({ illuminance, noise, noiseAdc, motion }) {
   const lightOn = illuminance === null ? null : illuminance >= lighting.onMin;
-  const quiet = noise !== null && noise <= mood.quietMax;
+  const noiseLevel = getNoiseLevel(noise, noiseAdc);
+  const quiet = noiseLevel === '조용함';
   if (lightOn === true && quiet && motion === 0) {
     return leftOnMode;
   }
@@ -28,7 +30,7 @@ function classifyMood({ illuminance, noise, motion }) {
   }
 
   // 조명과 소음이 함께 가리키는 모드를 우선합니다.
-  const loud = noise !== null && noise >= mood.loudMin;
+  const loud = noiseLevel === '시끄러움';
   if (lightOn === true && quiet) {
     return '과제/공부';
   }
@@ -52,18 +54,12 @@ function isInUse(mode) {
   return mode !== emptyMode && mode !== leftOnMode;
 }
 
-function getNoiseLevel(noise) {
-  if (noise === null) return null;
-  if (noise <= mood.quietMax) return '조용함';
-  if (noise >= mood.loudMin) return '시끄러움';
-  return '소곤소곤';
-}
-
 async function loadMinutes(startMs, endMs) {
   const minutes = Array.from({ length: (endMs - startMs) / minuteMs }, () => ({
     hasRows: false,
     illuminance: { sum: 0, count: 0 },
     noise: { sum: 0, count: 0 },
+    noiseAdc: { sum: 0, count: 0 },
     motion: { sum: 0, count: 0 },
   }));
   const from = toKst(new Date(startMs));
@@ -85,10 +81,14 @@ async function loadMinutes(startMs, endMs) {
         const minute = minutes[Math.floor((measuredMs - startMs) / minuteMs)];
         minute.hasRows = true;
         // 움직임 결측은 0으로 세고, 조도와 소음 결측은 평균에서 뺍니다.
-        const value = field === 'motion' ? Number(row.motion === true) : row[field];
-        if (Number.isFinite(value)) {
-          minute[field].sum += value;
-          minute[field].count += 1;
+        const values = field === 'noise'
+          ? { noise: toDecibel(row.noise, row.noise_unit), noiseAdc: toAdc(row.noise, row.noise_unit) }
+          : { [field]: field === 'motion' ? Number(row.motion === true) : row[field] };
+        for (const [key, value] of Object.entries(values)) {
+          if (Number.isFinite(value)) {
+            minute[key].sum += value;
+            minute[key].count += 1;
+          }
         }
       }
     }
@@ -163,7 +163,7 @@ async function loadMood(now = new Date()) {
     in_use: isInUse(mode),
     illuminance: average.illuminance,
     noise: average.noise,
-    noise_level: getNoiseLevel(average.noise),
+    noise_level: getNoiseLevel(average.noise, average.noiseAdc),
     motion_percent: average.motion === null ? null : Number((average.motion * 100).toFixed(2)),
   };
 }

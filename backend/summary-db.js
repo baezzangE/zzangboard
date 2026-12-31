@@ -1,4 +1,8 @@
+const { existsSync } = require('node:fs');
 const mysql = require('mysql2/promise');
+
+const localHosts = ['127.0.0.1', 'localhost', '::1'];
+const defaultSocket = '/run/mysqld/mysqld.sock';
 
 function getSummaryDatabase() {
   const { DB_HOST, DB_USER, DB_PASSWORD, DB_NAME, DB_SUMMARY_TABLE } = process.env;
@@ -10,10 +14,15 @@ function getSummaryDatabase() {
     throw error;
   }
 
+  const host = DB_HOST || '127.0.0.1';
+  // MySQL이 재시작되면 인증 캐시가 비어 암호화되지 않은 TCP 접속이 거부됩니다.
+  // 같은 서버의 MySQL에는 네트워크를 거치지 않는 로컬 소켓으로 접속합니다.
+  const socketPath = process.env.DB_SOCKET
+    || (localHosts.includes(host) && port === 3306 && existsSync(defaultSocket) ? defaultSocket : undefined);
+
   return {
     options: {
-      host: DB_HOST || '127.0.0.1',
-      port,
+      ...(socketPath ? { socketPath } : { host, port }),
       user: DB_USER,
       password: DB_PASSWORD,
       database: DB_NAME,
